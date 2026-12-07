@@ -1277,7 +1277,7 @@ private fun XHalfHorizontalControl(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         fun update(x: Float) {
-                            currentOnValueChange((x / size.width.coerceAtLeast(1f)).coerceIn(0f, 1f))
+                            currentOnValueChange((x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f))
                         }
                         update(down.position.x)
                         down.consume()
