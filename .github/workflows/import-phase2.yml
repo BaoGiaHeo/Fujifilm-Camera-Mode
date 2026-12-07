@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'UPLOADS/IMPORT_PHASE2_FINAL'
+      - 'UPLOADS/IMPORT_PHASE2_COMMIT'
 permissions:
   contents: write
   actions: write
@@ -62,6 +62,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
+          # The Actions token cannot push edits to workflow files without the workflows scope.
+          # Keep both workflow files untouched in this source commit.
+          git reset -- .github/workflows/build-apk.yml .github/workflows/import-phase2.yml
           git diff --cached --quiet && { echo "No source changes"; exit 1; }
           git commit -m "Import FujiFilm Mode 7.0.6 Phase 2 source unchanged"
           git push origin HEAD:main
