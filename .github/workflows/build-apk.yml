@@ -6,7 +6,7 @@ on:
     branches: [main]
     paths:
       - 'CamUI-src/**'
-      - '.github/workflows/build-apk.yml'
+      - '!CamUI-src/_incoming/**'
 
 permissions:
   contents: read
