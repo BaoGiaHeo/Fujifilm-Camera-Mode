@@ -1,0 +1,6 @@
+*.iml
+.gradle/
+build/
+local.properties
+.idea/
+CamUI-src/app/src/main/assets/licensed_camera_asset_pack.zip

@@ -500,7 +500,159 @@ object NightShotProcessor {
             }
 
             val mergeCount = (frames.size - 1).coerceAtLeast(1)
-            for (frameIndex in 1 until frames.size) {
+
+            // 7.0.6: Night Shot / Milky Way fuse the same frames in the same order as before,
+            // but decode+align of upcoming frames runs on up to 6 parallel tasks and each
+            // fusion pass is split into row bands across up to 8 cores.
+            val parallelNightMerge = (mode == MergeMode.NIGHT_SHOT || mode == MergeMode.MILKY_WAY_STACK) &&
+                alignmentReferenceState != null && frames.size > 2
+            if (parallelNightMerge) {
+                val cores = Runtime.getRuntime().availableProcessors().coerceIn(2, 8)
+                val decodeTasks = minOf(6, cores)
+                val frameBytes = (width.toLong() * height.toLong() * 4L).coerceAtLeast(1L)
+                val heapBudget = (Runtime.getRuntime().maxMemory() * 0.45).toLong()
+                // base + the frame being fused are always live; the rest is the look-ahead window.
+                val lookAhead = ((heapBudget / frameBytes).toInt() - 2).coerceIn(1, decodeTasks)
+                val decodePool = Executors.newFixedThreadPool(decodeTasks) { runnable ->
+                    Thread(runnable, "FujiNightDecode").apply { isDaemon = true }
+                }
+                val fusePool = Executors.newFixedThreadPool(cores) { runnable ->
+                    Thread(runnable, "FujiNightFuse").apply { isDaemon = true }
+                }
+                class PreparedFrame(val bitmap: Bitmap, val shiftX: Int, val shiftY: Int, val decodeMs: Long, val alignMs: Long)
+                val window = ArrayDeque<java.util.concurrent.Future<PreparedFrame>>()
+                var nextToSubmit = 1
+                val referenceState = alignmentReferenceState!!
+                fun submitMore() {
+                    while (nextToSubmit < frames.size && window.size < lookAhead) {
+                        val index = nextToSubmit++
+                        window.addLast(decodePool.submit(java.util.concurrent.Callable {
+                            val decodeStartedAt = SystemClock.elapsedRealtime()
+                            val decoded = decodeUpright(frames[index], width, height, maxPixels)
+                                ?: error("Could not decode frame ${index + 1}")
+                            val decodedAt = SystemClock.elapsedRealtime()
+                            val transform = try {
+                                estimatePyramidalLucasKanade(referenceState, decoded)
+                            } catch (error: Throwable) {
+                                decoded.recycle()
+                                throw error
+                            }
+                            val alignedAt = SystemClock.elapsedRealtime()
+                            PreparedFrame(
+                                decoded,
+                                transform.c.roundToInt().coerceIn(-width / 12, width / 12),
+                                transform.f.roundToInt().coerceIn(-height / 12, height / 12),
+                                decodedAt - decodeStartedAt,
+                                alignedAt - decodedAt
+                            )
+                        }))
+                    }
+                }
+                try {
+                    submitMore()
+                    for (frameIndex in 1 until frames.size) {
+                        beginStage(
+                            "decode + align frame ${frameIndex + 1}/${frames.size}",
+                            Tuning.CAPTURE_DECODE_BUDGET_MS + Tuning.CAPTURE_ALIGN_BUDGET_MS
+                        )
+                        val future = window.removeFirst()
+                        submitMore()
+                        val prepared = try {
+                            future.get()
+                        } catch (failure: java.util.concurrent.ExecutionException) {
+                            throw failure.cause ?: failure
+                        }
+                        decodeMs += prepared.decodeMs
+                        alignmentMs += prepared.alignMs
+                        checkStage()
+                        try {
+                            beginStage("fuse frame ${frameIndex + 1}/${frames.size}", Tuning.CAPTURE_FUSION_BUDGET_MS)
+                            val fusionStarted = SystemClock.elapsedRealtime()
+                            val current = prepared.bitmap
+                            val target = base!!
+                            val shiftX = prepared.shiftX
+                            val shiftY = prepared.shiftY
+                            val bandCount = cores
+                            val bandHeight = (height + bandCount - 1) / bandCount
+                            val bandTasks = (0 until bandCount).mapNotNull { band ->
+                                val startRow = band * bandHeight
+                                val endRow = minOf(height, startRow + bandHeight)
+                                if (startRow >= endRow) null else java.util.concurrent.Callable<Unit> {
+                                    val bandOld = IntArray(width)
+                                    val bandNew = IntArray(width)
+                                    for (y in startRow until endRow) {
+                                        val sourceY = (y + shiftY).coerceIn(0, height - 1)
+                                        target.getPixels(bandOld, 0, width, 0, y, width, 1)
+                                        current.getPixels(bandNew, 0, width, 0, sourceY, width, 1)
+                                        for (x in 0 until width) {
+                                            val sourceX = (x + shiftX).coerceIn(0, width - 1)
+                                            val old = bandOld[x]
+                                            val fresh = bandNew[sourceX]
+                                            val ar = (old ushr 16) and 0xFF
+                                            val ag = (old ushr 8) and 0xFF
+                                            val ab = old and 0xFF
+                                            val br = (fresh ushr 16) and 0xFF
+                                            val bg = (fresh ushr 8) and 0xFF
+                                            val bb = fresh and 0xFF
+                                            val oldLuma = luma(ar, ag, ab)
+                                            val newLuma = luma(br, bg, bb)
+                                            val lumaDelta = kotlin.math.abs(oldLuma - newLuma)
+                                            val colorDelta = max(
+                                                kotlin.math.abs(ar - br),
+                                                max(kotlin.math.abs(ag - bg), kotlin.math.abs(ab - bb))
+                                            )
+                                            val threshold = (22 + (oldLuma + newLuma) / 36).coerceIn(22, 34)
+                                            when {
+                                                lumaDelta <= threshold && colorDelta <= threshold * 2 -> {
+                                                    val divisor = frameIndex + 1
+                                                    bandOld[x] = packRgb(
+                                                        (ar * frameIndex + br) / divisor,
+                                                        (ag * frameIndex + bg) / divisor,
+                                                        (ab * frameIndex + bb) / divisor
+                                                    )
+                                                }
+                                                lumaDelta <= threshold * 2 && colorDelta <= threshold * 3 -> {
+                                                    bandOld[x] = packRgb(
+                                                        (ar * 7 + br) / 8,
+                                                        (ag * 7 + bg) / 8,
+                                                        (ab * 7 + bb) / 8
+                                                    )
+                                                }
+                                                else -> Unit
+                                            }
+                                        }
+                                        target.setPixels(bandOld, 0, width, 0, y, width, 1)
+                                    }
+                                }
+                            }
+                            fusePool.invokeAll(bandTasks).forEach { task ->
+                                try {
+                                    task.get()
+                                } catch (failure: java.util.concurrent.ExecutionException) {
+                                    throw failure.cause ?: failure
+                                }
+                            }
+                            fusionMs += SystemClock.elapsedRealtime() - fusionStarted
+                            runCatching {
+                                onProgress?.invoke((5 + (frameIndex.toFloat() / mergeCount) * 90f).toInt())
+                            }
+                            checkStage()
+                        } finally {
+                            prepared.bitmap.recycle()
+                        }
+                    }
+                } finally {
+                    window.forEach { pending ->
+                        pending.cancel(true)
+                        runCatching { if (pending.isDone && !pending.isCancelled) pending.get().bitmap.recycle() }
+                    }
+                    decodePool.shutdownNow()
+                    fusePool.shutdownNow()
+                }
+            }
+
+            val sequentialFrames = if (parallelNightMerge) IntRange.EMPTY else (1 until frames.size)
+            for (frameIndex in sequentialFrames) {
                 beginStage("decode frame ${frameIndex + 1}/${frames.size}", Tuning.CAPTURE_DECODE_BUDGET_MS)
                 val decodeFrameStarted = SystemClock.elapsedRealtime()
                 val current = decodeUpright(frames[frameIndex], width, height, maxPixels)

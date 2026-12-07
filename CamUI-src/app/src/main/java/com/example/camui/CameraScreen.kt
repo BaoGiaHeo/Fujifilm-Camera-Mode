@@ -6302,7 +6302,7 @@ droppedFrameReports = (CameraFrameMetricsDiagnostics.totalDroppedCallbackReportC
                                                         processingLabel = "Deep Camera2 · kiểm tra cảm biến và luồng YUV"
                                                     }
                                                     val deepRequestedFrames = when {
-                                                        captureUseNightShot -> captureNightTargetFrames.coerceIn(2, 80)
+                                                        captureUseNightShot -> captureNightTargetFrames.coerceIn(2, 100)
                                                         captureUseLunaNova -> LunaNovaCapturePolicy.MINIMUM_FRAMES
                                                         else -> 8
                                                     }

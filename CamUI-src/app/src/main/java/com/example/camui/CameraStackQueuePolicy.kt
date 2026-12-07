@@ -11,7 +11,7 @@ import android.os.PowerManager
  */
 internal object CameraStackQueuePolicy {
     const val SINGLE_REQUEST = 1
-    const val BOUNDED_BURST_REQUESTS = 2
+    const val BOUNDED_BURST_REQUESTS = 3
 
     fun maxInFlightCaptures(
         captureUseLunaNova: Boolean,

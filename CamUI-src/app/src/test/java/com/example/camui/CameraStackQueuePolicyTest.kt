@@ -13,7 +13,7 @@ class CameraStackQueuePolicyTest {
     @Test
     fun novaUsesTwoRequestsOnFullBurstCapableCameraWhenCool() {
         assertEquals(
-            2,
+            3,
             CameraStackQueuePolicy.maxInFlightCaptures(
                 captureUseLunaNova = true,
                 captureUseNightShot = false,
@@ -28,7 +28,7 @@ class CameraStackQueuePolicyTest {
     @Test
     fun levelThreeCameraCanUseTheBoundedQueue() {
         assertEquals(
-            2,
+            3,
             CameraStackQueuePolicy.maxInFlightCaptures(
                 captureUseLunaNova = true,
                 captureUseNightShot = false,
@@ -84,7 +84,7 @@ class CameraStackQueuePolicyTest {
     @Test
     fun nightShotAndOrdinaryCaptureKeepTheirExistingQueueDepths() {
         assertEquals(
-            2,
+            3,
             CameraStackQueuePolicy.maxInFlightCaptures(
                 captureUseLunaNova = false,
                 captureUseNightShot = true,
