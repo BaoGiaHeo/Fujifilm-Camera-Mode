@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'UPLOADS/IMPORT_PHASE2_RETRY'
+      - 'UPLOADS/IMPORT_PHASE2_FINAL'
 permissions:
   contents: write
   actions: write
@@ -52,7 +52,7 @@ jobs:
         run: |
           set -euo pipefail
           rm -f UPLOADS/FujiFilm-Mode-7.0.6-phase2.zip UPLOADS/UPLOAD_PHASE2_ZIP_HERE.txt UPLOADS/IMPORT_PHASE2_NOW
-          rmdir UPLOADS
+          rm -rf UPLOADS
           rm -f .github/workflows/import-phase2.yml .github/workflows/import-camui-source.yml
           rm -f CamUI-src/_incoming/UPLOAD_ORIGINAL_APP_ZIP_HERE.txt
           rmdir CamUI-src/_incoming 2>/dev/null || true
