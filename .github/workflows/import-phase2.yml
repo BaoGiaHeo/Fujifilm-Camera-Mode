@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'UPLOADS/IMPORT_PHASE2_NOW'
+      - 'UPLOADS/IMPORT_PHASE2_RETRY'
 permissions:
   contents: write
   actions: write
