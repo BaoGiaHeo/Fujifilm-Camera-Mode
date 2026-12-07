@@ -1,0 +1,147 @@
+name: Import FujiFilm Mode 7.0.6 Phase 2 source
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'UPLOADS/FujiFilm-Mode-7.0.6-phase2.zip'
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  import-phase2:
+    name: Verify and import Phase 2 source
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify archive and extract its original paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="UPLOADS/FujiFilm-Mode-7.0.6-phase2.zip"
+          test -s "$ARCHIVE"
+          test -d "CamUI-src/app"
+
+          python3 - <<'PY'
+          import hashlib
+          import pathlib
+          import stat
+          import zipfile
+
+          archive = pathlib.Path("UPLOADS/FujiFilm-Mode-7.0.6-phase2.zip")
+          expected_sha256 = "8cc368b9b8fd1dd486a3a2131780481b59b3b90e7c21d8bf693b5634a7d143e0"
+          actual_sha256 = hashlib.sha256(archive.read_bytes()).hexdigest()
+          if actual_sha256 != expected_sha256:
+              raise SystemExit(f"ZIP SHA-256 mismatch: {actual_sha256}")
+
+          allowed_roots = {
+              ".github",
+              "CamUI-src",
+              "CHANGELOG-PHASE2.md",
+              ".gitignore",
+              "HUONG-DAN.md",
+          }
+          with zipfile.ZipFile(archive) as z:
+              infos = z.infolist()
+              files = [i for i in infos if not i.is_dir()]
+              if len(infos) != 351 or len(files) != 308:
+                  raise SystemExit(
+                      f"Unexpected archive inventory: {len(infos)} entries, {len(files)} files"
+                  )
+              if len({i.filename for i in infos}) != len(infos):
+                  raise SystemExit("ZIP contains duplicate paths")
+              if z.testzip() is not None:
+                  raise SystemExit("ZIP CRC validation failed")
+
+              for info in infos:
+                  name = info.filename
+                  path = pathlib.PurePosixPath(name)
+                  if (
+                      path.is_absolute()
+                      or ".." in path.parts
+                      or "\\\\" in name
+                      or not path.parts
+                      or path.parts[0] not in allowed_roots
+                  ):
+                      raise SystemExit(f"Unsafe or unexpected ZIP path: {name}")
+                  mode = (info.external_attr >> 16) & 0xFFFF
+                  if stat.S_ISLNK(mode):
+                      raise SystemExit(f"Symbolic link not allowed: {name}")
+
+              required = {
+                  ".gitignore",
+                  ".github/workflows/build-apk.yml",
+                  "CHANGELOG-PHASE2.md",
+                  "HUONG-DAN.md",
+                  "CamUI-src/app/build.gradle.kts",
+                  "CamUI-src/build.gradle.kts",
+                  "CamUI-src/settings.gradle.kts",
+              }
+              names = {i.filename for i in files}
+              missing = required - names
+              if missing:
+                  raise SystemExit(f"Required source files are missing: {sorted(missing)}")
+          PY
+
+          python3 - <<'PY'
+          import hashlib
+          import pathlib
+          import zipfile
+
+          archive = pathlib.Path("UPLOADS/FujiFilm-Mode-7.0.6-phase2.zip")
+          with zipfile.ZipFile(archive) as z:
+              files = [i for i in z.infolist() if not i.is_dir()]
+              z.extractall(path=".")
+              for info in files:
+                  target = pathlib.Path(*pathlib.PurePosixPath(info.filename).parts)
+                  if not target.is_file():
+                      raise SystemExit(f"Extracted file is missing: {info.filename}")
+                  expected = hashlib.sha256(z.read(info)).hexdigest()
+                  actual = hashlib.sha256(target.read_bytes()).hexdigest()
+                  if actual != expected:
+                      raise SystemExit(f"Extracted file differs from ZIP: {info.filename}")
+
+          app_files = sum(1 for p in pathlib.Path("CamUI-src/app").rglob("*") if p.is_file())
+          if app_files != 298:
+              raise SystemExit(f"CamUI-src/app file count mismatch: {app_files}")
+          print("Verified all 308 files byte-for-byte; CamUI-src/app contains 298 files.")
+          PY
+
+      - name: Remove upload staging and one-time import workflows
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -f "UPLOADS/FujiFilm-Mode-7.0.6-phase2.zip"
+          rm -f "UPLOADS/UPLOAD_PHASE2_ZIP_HERE.txt"
+          rmdir "UPLOADS"
+          rm -f ".github/workflows/import-phase2.yml"
+          rm -f ".github/workflows/import-camui-source.yml"
+          rm -f "CamUI-src/_incoming/UPLOAD_ORIGINAL_APP_ZIP_HERE.txt"
+          rmdir "CamUI-src/_incoming" 2>/dev/null || true
+
+      - name: Commit Phase 2 files without deleting unrelated repository files
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && { echo "No source changes to commit"; exit 1; }
+          git commit -m "Import FujiFilm Mode 7.0.6 Phase 2 source unchanged"
+          git push origin HEAD:main
+
+      - name: Start the standard APK build
+        uses: actions/github-script@v7
+        with:
+          script: |
+            await github.rest.actions.createWorkflowDispatch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: "build-apk.yml",
+              ref: "main"
+            });
