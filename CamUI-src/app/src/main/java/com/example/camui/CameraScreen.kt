@@ -6111,6 +6111,11 @@ droppedFrameReports = (CameraFrameMetricsDiagnostics.totalDroppedCallbackReportC
                                         stageDimensions[stage] = "${dimensions.first}x${dimensions.second}"
                                     }
                                 }
+                                // Keep failure-diagnostic state outside the try block so catch can report it.
+                                var lunaNovaCapturedFrameCount = 0
+                                var minimumFramesRequired = 0
+                                var lunaNovaFailureReason: String? = null
+                                var novaTilePreflightReady = false
                                 try {
                                 // Publish a small preview of the first valid JPEG immediately,
                                 // before multi-frame stacking, AI render, HDR or watermark work.
@@ -6130,8 +6135,6 @@ droppedFrameReports = (CameraFrameMetricsDiagnostics.totalDroppedCallbackReportC
                                 )
                                 recordStageDimensions("JPEG CameraX ban đầu")
                                 var nightShotMerged = false
-                                var lunaNovaCapturedFrameCount = 0
-                                var lunaNovaFailureReason: String? = null
                                 if ((captureUseNightShot || captureUseLunaNova) &&
                                     (!captureNightShotExtension || captureUseLunaNova)
                                 ) {
@@ -6739,7 +6742,7 @@ withContext(Dispatchers.Main.immediate) {
                                             // LunaNova keeps its validated full stack requirement.
                                             // Night Shot is duration-based and merges every valid frame
                                             // captured inside its 3/5/10-second window; at least two frames are required.
-                                            val minimumFramesRequired = when {
+                                            minimumFramesRequired = when {
                                                 deepBurstUsed -> 2
                                                 captureUseNightShot -> 2
                                                 captureUseLunaNova -> LunaNovaCapturePolicy.MINIMUM_FRAMES
@@ -7188,7 +7191,7 @@ withContext(Dispatchers.Main.immediate) {
                                     recordStageDimensions("Sau cắt tỷ lệ")
                                 }
                                 var filterCommittedDuringPreflight = false
-                                val novaTilePreflightReady =
+                                novaTilePreflightReady =
                                     if (finalCanvasPreflightNeeded && selectedFramePreflightCropReady) {
                                     val preflightStartedAtMs = SystemClock.elapsedRealtime()
                                     var preflightFailureReason: String? = null
@@ -7717,7 +7720,7 @@ droppedFrameReports = (CameraFrameMetricsDiagnostics.totalDroppedCallbackReportC
                                             "capturedFrames=$lunaNovaCapturedFrameCount; minimumFrames=$minimumFramesRequired; " +
                                             "captureElapsedMs=$captureStageDurationMs; mergeElapsedMs=$mergeDurationMs; " +
                                             "rejection=$captureRejectionReason; failureReason=${lunaNovaFailureReason ?: "none"}; " +
-                                            "outputPreflightVerified=$novaTilePreflightReady; stageDimensions=${stageDimensions.entries.joinToString { "${it.key}=${it.value.first}x${it.value.second}" }}; " +
+                                            "outputPreflightVerified=$novaTilePreflightReady; stageDimensions=${stageDimensions.entries.joinToString { "${it.key}=${it.value}" }}; " +
                                             "runtimeLastError=${LunaNovaAiRuntime.lastError() ?: "none"}",
                                         failure
                                     )
