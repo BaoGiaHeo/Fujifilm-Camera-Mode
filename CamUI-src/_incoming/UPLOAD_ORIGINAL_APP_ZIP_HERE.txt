@@ -1,0 +1,6 @@
+Upload the original file app.zip to this folder and commit it to main.
+
+The one-time GitHub Actions importer checks the exact SHA-256 and ZIP inventory, extracts the 298 original files into CamUI-src/app without editing them, verifies every extracted file byte-for-byte, removes this temporary upload and importer, then starts the standard APK build.
+
+Expected SHA-256:
+36a968e2da61a31e72468d437ae86ea3096cc4b0a250ba03cce5a8864bf377b8
