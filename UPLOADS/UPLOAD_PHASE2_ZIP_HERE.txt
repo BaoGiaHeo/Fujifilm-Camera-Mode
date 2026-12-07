@@ -1,0 +1,9 @@
+Upload the exact file FujiFilm-Mode-7.0.6-phase2.zip here and commit it to main.
+
+The one-time GitHub Actions importer checks the archive SHA-256 and inventory, extracts the archive at the repository root (preserving CamUI-src/ paths), verifies every extracted file byte-for-byte, keeps unrelated existing files, removes the temporary upload, then starts Build FujiFilm Mode APK.
+
+Expected SHA-256:
+8cc368b9b8fd1dd486a3a2131780481b59b3b90e7c21d8bf693b5634a7d143e0
+
+Expected archive inventory: 351 entries, 308 files.
+Expected CamUI-src/app inventory: 298 files.
