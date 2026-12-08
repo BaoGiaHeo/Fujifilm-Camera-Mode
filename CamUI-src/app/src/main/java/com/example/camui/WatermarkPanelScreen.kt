@@ -79,7 +79,7 @@ fun WatermarkPanelScreen(onBack: () -> Unit) {
         )
     }
     var invert by remember { mutableStateOf(prefs.getBoolean("watermark_invert", false)) }
-    var sizeStep by remember { mutableStateOf(prefs.getInt("watermark_size_step", 0).coerceIn(-2, 2)) }
+    var sizeStep by remember { mutableStateOf(prefs.getInt("watermark_size_step", 0).coerceIn(WATERMARK_SIZE_STEP_MIN, WATERMARK_SIZE_STEP_MAX)) }
     var fields by remember {
         mutableStateOf(
             WatermarkFieldVisibility(
@@ -419,9 +419,9 @@ fun WatermarkPanelScreen(onBack: () -> Unit) {
                 )
                 Slider(
                     value = sizeStep.toFloat(),
-                    onValueChange = { sizeStep = it.toInt().coerceIn(-2, 2) },
-                    valueRange = -2f..2f,
-                    steps = 3
+                    onValueChange = { sizeStep = it.toInt().coerceIn(WATERMARK_SIZE_STEP_MIN, WATERMARK_SIZE_STEP_MAX) },
+                    valueRange = WATERMARK_SIZE_STEP_MIN.toFloat()..WATERMARK_SIZE_STEP_MAX.toFloat(),
+                    steps = WATERMARK_SIZE_STEP_MAX - WATERMARK_SIZE_STEP_MIN - 1
                 )
                 WatermarkSectionTitle(stringResource(R.string.watermark_fields))
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
