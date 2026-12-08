@@ -157,8 +157,8 @@ internal fun XHalfFilmModeUi(
         )
 
         Box(
-            Modifier.offset(217.dp, 158.dp).size(72.dp)
-                .shadow(5.dp, CircleShape, clip = false)
+            Modifier.offset(190.dp, 169.dp).size(50.dp)
+                .shadow(4.dp, CircleShape, clip = false)
                 .clip(CircleShape)
                 .background(
                     Brush.radialGradient(
@@ -171,10 +171,10 @@ internal fun XHalfFilmModeUi(
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Box(
-                    Modifier.size(18.dp).clip(CircleShape)
+                    Modifier.size(12.dp).clip(CircleShape)
                         .background(if (watermarkEnabled) Color(0xFFF5B81C) else Color(0xFF6D6510))
                         .then(
                             if (watermarkEnabled) Modifier.border(
@@ -186,7 +186,7 @@ internal fun XHalfFilmModeUi(
                 Text(
                     "DATE",
                     color = if (watermarkEnabled) Color(0xFFFFD66D) else Color(0xFF929A96),
-                    fontSize = 8.sp,
+                    fontSize = 6.5.sp,
                     fontFamily = FujiHtmlTypography.filter,
                     fontWeight = FontWeight.Black,
                     letterSpacing = 0.6.sp,
@@ -194,6 +194,13 @@ internal fun XHalfFilmModeUi(
                 )
             }
         }
+
+        // 7.0.6: màn hình phụ vuông nhỏ cạnh LCD chính (ISO + mức pin), như màn hình phụ trên thân máy phim.
+        XHalfFilmSubDisplay(
+            isoValue = isoValue,
+            batteryPercent = batteryPercent,
+            modifier = Modifier.offset(254.dp, 160.dp).size(56.dp)
+        )
 
         Row(
             Modifier.offset(20.dp, 224.dp).size(288.dp, 46.dp),
@@ -726,5 +733,58 @@ private fun XHalfFocusStatusIndicator(
                 )
                 .border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape)
         )
+    }
+}
+
+ 
+@Composable
+private fun XHalfFilmSubDisplay(
+    isoValue: Int,
+    batteryPercent: Int,
+    modifier: Modifier = Modifier
+) {
+    val bars = ((batteryPercent.coerceIn(0, 100) + 19) / 20).coerceIn(0, 5)
+    Box(
+        modifier.shadow(4.dp, RoundedCornerShape(8.dp), clip = false)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFFC0C99E), Color(0xFFA5B18A), Color(0xFF899572))))
+            .border(1.dp, Color(0xFFE3E9CB), RoundedCornerShape(8.dp))
+            .padding(4.dp)
+    ) {
+        Column(
+            Modifier.fillMaxSize()
+                .clip(RoundedCornerShape(5.dp))
+                .background(Color(0xFF9EAA7A))
+                .border(1.dp, Color(0xFF505A3D).copy(alpha = 0.8f), RoundedCornerShape(5.dp)),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                "ISO",
+                color = XHalfPalette.lcdInk.copy(alpha = 0.8f),
+                fontSize = 7.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FujiHtmlTypography.lcd
+            )
+            Text(
+                isoValue.coerceAtLeast(0).toString(),
+                color = XHalfPalette.lcdInk,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Black,
+                fontFamily = FujiHtmlTypography.lcd,
+                maxLines = 1
+            )
+            Row(Modifier.padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                repeat(5) { index ->
+                    Box(
+                        Modifier.size(5.dp, 4.dp)
+                            .background(
+                                XHalfPalette.lcdInk.copy(alpha = if (index < bars) 0.9f else 0.2f),
+                                RoundedCornerShape(1.dp)
+                            )
+                    )
+                }
+            }
+        }
     }
 }
