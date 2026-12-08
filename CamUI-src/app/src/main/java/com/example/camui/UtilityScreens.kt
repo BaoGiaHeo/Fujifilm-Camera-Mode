@@ -579,19 +579,19 @@ fun ToolboxScreen(
                 color = CamColors.Sub, fontSize = 11.sp,
                 modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
             Column(Modifier.fillMaxWidth()) {
-            Text("Highlight · ${String.format(Locale.US, "%+.2f", filmHighlight)}",
+            Text("${localizedUiText(context, "Highlight")} · ${String.format(Locale.US, "%+.2f", filmHighlight)}",
                 color = CamColors.Sub, fontSize = 12.sp)
             FujiSliderCompat(filmHighlight, {
                 filmHighlight = it
                 prefs.edit().putFloat("film_custom_highlight", it).apply()
             }, valueRange = -1f..1f)
-            Text("Shadow · ${String.format(Locale.US, "%+.2f", filmShadow)}",
+            Text("${localizedUiText(context, "Shadow")} · ${String.format(Locale.US, "%+.2f", filmShadow)}",
                 color = CamColors.Sub, fontSize = 12.sp)
             FujiSliderCompat(filmShadow, {
                 filmShadow = it
                 prefs.edit().putFloat("film_custom_shadow", it).apply()
             }, valueRange = -1f..1f)
-            Text("Color Chrome · ${String.format(Locale.US, "%.2f", filmColorChrome)}",
+            Text("${localizedUiText(context, "Color Chrome")} · ${String.format(Locale.US, "%.2f", filmColorChrome)}",
                 color = CamColors.Sub, fontSize = 12.sp)
             FujiSliderCompat(filmColorChrome, {
                 filmColorChrome = it
@@ -632,18 +632,18 @@ fun ToolboxScreen(
                     )
                 }
             }
-            Text("Color Temperature · ${String.format(Locale.US, "%+.2f", filmTemperature)}",
+            Text("${localizedUiText(context, "Color Temperature")} · ${String.format(Locale.US, "%+.2f", filmTemperature)}",
                 color = CamColors.Sub, fontSize = 12.sp)
             FujiSliderCompat(filmTemperature, {
                 filmTemperature = it
                 prefs.edit().putFloat("film_custom_temperature", it).apply()
             }, valueRange = -1f..1f)
-            Text("Color Tone · ${String.format(Locale.US, "%+.2f", filmTone)}  (Green ↔ Magenta)", color = CamColors.Sub, fontSize = 12.sp)
+            Text("${localizedUiText(context, "Color Tone")} · ${String.format(Locale.US, "%+.2f", filmTone)}  (${localizedUiText(context, "Green ↔ Magenta")})", color = CamColors.Sub, fontSize = 12.sp)
             FujiSliderCompat(filmTone, {
                 filmTone = it
                 prefs.edit().putFloat("film_custom_tone", it).apply()
             }, valueRange = -1f..1f)
-            Text("Saturation · ${String.format(Locale.US, "%.2f", filmSaturation)}",
+            Text("${localizedUiText(context, "Saturation")} · ${String.format(Locale.US, "%.2f", filmSaturation)}",
                 color = CamColors.Sub, fontSize = 12.sp)
             FujiSliderCompat(filmSaturation, {
                 filmSaturation = it
@@ -4165,7 +4165,7 @@ fun applyCameraWatermark(
     }
     val settings = WatermarkLayoutSettings(
         layout = effectiveWatermarkLayout,
-        sizeStep = preferences.getInt("watermark_size_step", 0).coerceIn(-2, 2),
+        sizeStep = preferences.getInt("watermark_size_step", 0).coerceIn(WATERMARK_SIZE_STEP_MIN, WATERMARK_SIZE_STEP_MAX),
         invert = resolveWatermarkAppearanceInvert(
             appearance = preferences.getString("watermark_style", null),
             legacyInvert = preferences.getBoolean("watermark_invert", false),
