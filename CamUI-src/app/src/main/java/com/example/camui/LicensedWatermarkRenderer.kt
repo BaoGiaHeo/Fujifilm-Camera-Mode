@@ -266,10 +266,20 @@ internal data class LicensedWatermarkRenderResult(
 )
 
 /** Keep third-party watermark chrome compact on the 4:3/3:4 canvas; source-photo pixels are never scaled. */
-internal fun licensedWatermarkRenderScale(shortSidePx: Int, userSizeScale: Float): Float {
+internal fun licensedWatermarkRenderScale(
+    shortSidePx: Int,
+    userSizeScale: Float,
+    fujifilmGroup: Boolean = false
+): Float {
     val normalized = (shortSidePx.coerceAtLeast(1) / 400f).coerceAtLeast(0.75f)
-    val selected = userSizeScale.takeIf { it.isFinite() }?.coerceIn(0.9f, 1.1f) ?: 1f
-    return normalized * 0.68f * selected
+    // Watermark Fujifilm giữ nguyên kích thước và khoảng chỉnh cũ.
+    if (fujifilmGroup) {
+        val selected = userSizeScale.takeIf { it.isFinite() }?.coerceIn(0.9f, 1.1f) ?: 1f
+        return normalized * 0.68f * selected
+    }
+    // 7.0.6: các watermark khác (Xiaomi…) nhỏ hơn ~24% và chỉnh được rộng hơn.
+    val selected = userSizeScale.takeIf { it.isFinite() }?.coerceIn(0.4f, 1.4f) ?: 1f
+    return normalized * 0.52f * selected
 }
 
 internal fun isFujifilmWatermarkGroup(group: String): Boolean =
@@ -404,7 +414,7 @@ internal object LicensedWatermarkRenderer {
             JSONObject(i18nFile.readText(Charsets.UTF_8))
         } else JSONObject()
         val shortSide = min(sourceWidth, sourceHeight)
-        val scale = licensedWatermarkRenderScale(shortSide, settings.sizeScale)
+        val scale = licensedWatermarkRenderScale(shortSide, settings.sizeScale, isFujifilmWatermarkGroup(template.group))
         val document = Document(
             template = template,
             wmRes = wmRes,
