@@ -380,8 +380,8 @@ internal object WatermarkRenderer {
             metadata.visibleLocation(settings)
         ).filter { it.isNotBlank() }
         if (lines.isEmpty()) return
-        val cap = s * 0.0235f * settings.sizeScale
-        val step = s * 0.0406f * settings.sizeScale
+        val cap = s * 0.0235f * settings.nativeRenderScale
+        val step = s * 0.0406f * settings.nativeRenderScale
         val blockHeight = cap + (lines.size - 1) * step
         val top = footer.centerY - blockHeight * 0.5f
         val right = metadataArea.right
@@ -408,7 +408,7 @@ internal object WatermarkRenderer {
         val footer = geometry.footerRect ?: return
         val footerTop = footer.top
         val centerX = geometry.canvasWidth * 0.5f
-        val s = geometry.shortSide * settings.sizeScale
+        val s = geometry.shortSide * settings.nativeRenderScale
         val primary = if (dark) WHITE else BLACK
         val secondary = if (dark) 0xFFB7B7BC.toInt() else 0xFF6E6E6E.toInt()
         val location = metadata.visibleLocation(settings)
@@ -516,7 +516,7 @@ internal object WatermarkRenderer {
         dark: Boolean
     ) {
         val footer = geometry.footerRect ?: return
-        val s = geometry.shortSide * settings.sizeScale
+        val s = geometry.shortSide * settings.nativeRenderScale
         val foreground = if (dark) WHITE else 0xFF0F0F12.toInt()
         val secondary = if (dark) 0xFFB9B9BD.toInt() else 0xFF5D5D62.toInt()
         canvas.drawRect(
@@ -567,7 +567,7 @@ internal object WatermarkRenderer {
         dark: Boolean
     ) {
         val footer = geometry.footerRect ?: return
-        val s = geometry.shortSide * settings.sizeScale
+        val s = geometry.shortSide * settings.nativeRenderScale
         val primary = if (dark) WHITE else 0xFF101014.toInt()
         val secondary = if (dark) 0xFFB6B6BC.toInt() else 0xFF626269.toInt()
         canvas.drawRect(
@@ -627,7 +627,7 @@ internal object WatermarkRenderer {
         dark: Boolean
     ) {
         val footer = geometry.footerRect ?: return
-        val s = geometry.shortSide * settings.sizeScale
+        val s = geometry.shortSide * settings.nativeRenderScale
         val foreground = if (dark) WHITE else 0xFF17191B.toInt()
         val secondary = if (dark) 0xFFB6B8BC.toInt() else 0xFF666A70.toInt()
         canvas.drawRect(
@@ -691,7 +691,7 @@ internal object WatermarkRenderer {
         fonts: Fonts,
         dark: Boolean
     ) {
-        val s = geometry.shortSide * settings.sizeScale
+        val s = geometry.shortSide * settings.nativeRenderScale
         val foreground = if (dark) WHITE else 0xFF101014.toInt()
         val secondary = if (dark) 0xFFB6B6BC.toInt() else 0xFF65656B.toInt()
         val logo = geometry.logoRect
@@ -769,14 +769,14 @@ internal object WatermarkRenderer {
                 Fragment(" | ", fonts.regular, secondary, fonts.regularCapRatio),
                 Fragment(if (settings.fields.date) metadata.date else "", fonts.regular, secondary, fonts.regularCapRatio)
             ),
-            geometry.canvasWidth * 0.5f, photo.bottom + s * 0.14f * settings.sizeScale,
-            geometry.canvasWidth * 0.88f, s * 0.021f * settings.sizeScale
+            geometry.canvasWidth * 0.5f, photo.bottom + s * 0.14f * settings.nativeRenderScale,
+            geometry.canvasWidth * 0.88f, s * 0.021f * settings.nativeRenderScale
         )
         val location = metadata.visibleLocation(settings)
         if (location.isNotBlank()) {
             drawMeasuredText(
-                canvas, location, geometry.canvasWidth * 0.5f, photo.bottom + s * 0.189f * settings.sizeScale,
-                geometry.canvasWidth * 0.86f, s * 0.019f * settings.sizeScale,
+                canvas, location, geometry.canvasWidth * 0.5f, photo.bottom + s * 0.189f * settings.nativeRenderScale,
+                geometry.canvasWidth * 0.86f, s * 0.019f * settings.nativeRenderScale,
                 fonts.regular, secondary, fonts.regularCapRatio
             )
         }
@@ -825,17 +825,17 @@ internal object WatermarkRenderer {
                 drawMeasuredText(
                     canvas, line, badge.centerX,
                     badge.centerY + (index - (badgeLines.size - 1) / 2f) * s * 0.018f,
-                    badge.width * 0.88f, s * 0.013f * settings.sizeScale,
+                    badge.width * 0.88f, s * 0.013f * settings.nativeRenderScale,
                     fonts.semibold, Color.WHITE, fonts.semiboldCapRatio,
                     minimumScale = 0.70f
                 )
             }
         }
         val leftStart = badge?.right?.plus(s * 0.016f) ?: footer.left + s * 0.01f
-        val logoHeight = s * 0.022f * settings.sizeScale
+        val logoHeight = s * 0.022f * settings.nativeRenderScale
         val logoWidth = logoHeight * 6.2f
         val logoCenterX = leftStart + logoWidth * 0.5f
-        val logoCenterY = footer.centerY - s * 0.017f * settings.sizeScale
+        val logoCenterY = footer.centerY - s * 0.017f * settings.nativeRenderScale
         drawLogo(
             context, canvas,
             WatermarkRect(logoCenterX - logoWidth / 2f, logoCenterY - logoHeight / 2f,
@@ -844,8 +844,8 @@ internal object WatermarkRenderer {
         )
         if (filter != null) {
             drawMeasuredText(
-                canvas, filter, logoCenterX, footer.centerY + s * 0.022f * settings.sizeScale,
-                logoWidth * 1.65f, s * 0.014f * settings.sizeScale,
+                canvas, filter, logoCenterX, footer.centerY + s * 0.022f * settings.nativeRenderScale,
+                logoWidth * 1.65f, s * 0.014f * settings.nativeRenderScale,
                 fonts.regular, 0xFF9A9A9A.toInt(), fonts.regularCapRatio
             )
         }
@@ -858,8 +858,8 @@ internal object WatermarkRenderer {
         ).filter { it.isNotBlank() }.joinToString(" ")
         val right = footer.right - s * 0.01f
         drawMeasuredText(
-            canvas, specs, right, footer.centerY - s * 0.017f * settings.sizeScale,
-            s * 0.60f, s * 0.0175f * settings.sizeScale,
+            canvas, specs, right, footer.centerY - s * 0.017f * settings.nativeRenderScale,
+            s * 0.60f, s * 0.0175f * settings.nativeRenderScale,
             fonts.semibold, 0xFFF2F2F2.toInt(), fonts.semiboldCapRatio, Paint.Align.RIGHT
         )
         val lens = metadata.lensName.takeIf { f.lens }.orEmpty()
@@ -867,8 +867,8 @@ internal object WatermarkRenderer {
         val lower = listOf(lens, location).filter { it.isNotBlank() }.joinToString(" · ")
         if (lower.isNotBlank()) {
             drawMeasuredText(
-                canvas, lower, right, footer.centerY + s * 0.022f * settings.sizeScale,
-                s * 0.60f, s * 0.014f * settings.sizeScale,
+                canvas, lower, right, footer.centerY + s * 0.022f * settings.nativeRenderScale,
+                s * 0.60f, s * 0.014f * settings.nativeRenderScale,
                 fonts.regular, 0xFF9A9A9A.toInt(), fonts.regularCapRatio, Paint.Align.RIGHT
             )
         }
