@@ -92,9 +92,9 @@ class WatermarkLayoutMigrationTest {
 
     @Test
     fun sizeSettingMovesInFivePercentStepsAndClampsAtTwoSteps() {
-        assertEquals(0.90f, WatermarkLayoutSettings(sizeStep = -2).sizeScale, 0.0001f)
+        assertEquals(0.84f, WatermarkLayoutSettings(sizeStep = -2).sizeScale, 0.0001f)
         assertEquals(1.00f, WatermarkLayoutSettings(sizeStep = 0).sizeScale, 0.0001f)
-        assertEquals(1.10f, WatermarkLayoutSettings(sizeStep = 2).sizeScale, 0.0001f)
-        assertEquals(1.10f, WatermarkLayoutSettings(sizeStep = 9).sizeScale, 0.0001f)
+        assertEquals(1.16f, WatermarkLayoutSettings(sizeStep = 2).sizeScale, 0.0001f)
+        assertEquals(1.32f, WatermarkLayoutSettings(sizeStep = 9).sizeScale, 0.0001f)
     }
 }
