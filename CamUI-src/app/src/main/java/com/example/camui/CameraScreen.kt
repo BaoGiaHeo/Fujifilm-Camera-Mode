@@ -1244,6 +1244,8 @@ fun CameraScreen(
     var zoomAnimationActive by remember { mutableStateOf(false) }
     val zoomAnimationGeneration = remember { intArrayOf(0) }
     var zoomBarInteractionActive by remember { mutableStateOf(false) }
+    val shutterDeferral = remember { booleanArrayOf(false) }
+    val previewAutoRecoveryAttempts = remember { intArrayOf(0) }
     var zoomInteractionReleaseJob by remember { mutableStateOf<Job?>(null) }
 
     fun beginZoomBarInteraction() {
@@ -2687,6 +2689,8 @@ fun CameraScreen(
             val nowMs = SystemClock.elapsedRealtime()
             if (nextState != PreviewView.StreamState.STREAMING) {
                 previewLiveFrameValidated = false
+            } else {
+                previewAutoRecoveryAttempts[0] = 0
             }
             if (previousState == PreviewView.StreamState.STREAMING &&
                 nextState != PreviewView.StreamState.STREAMING
@@ -2733,6 +2737,28 @@ fun CameraScreen(
                     "FUJI_PREVIEW_GAP",
                     "WATCHDOG no STREAMING frame after 1500ms state=${previewView.previewStreamState.value} bindGeneration=$cameraBindGeneration cameraId=${activeCameraDetails?.id ?: "unknown"}"
                 )
+                // 7.0.6: tự phục hồi khi preview đen / camera đứng. Chỉ thử lại khi màn hình đang
+                // hiển thị và không có tác vụ chụp hay xử lý ảnh; tối đa 3 lần cho mỗi lần mất hình.
+                delay(1_500L)
+                if (previewView.previewStreamState.value != PreviewView.StreamState.STREAMING &&
+                    cameraScreenVisibleState.value &&
+                    !captureSubmissionInFlight && !capturePipelineInFlight && !isProcessing &&
+                    !nightShotCaptureInProgress && !starTrailCaptureInProgress &&
+                    !livePhotoCaptureInProgress &&
+                    previewAutoRecoveryAttempts[0] < 3
+                ) {
+                    previewAutoRecoveryAttempts[0]++
+                    CrashContextDiagnostics.recordUiEvent(
+                        "PREVIEW_AUTO_RECOVERY attempt=${previewAutoRecoveryAttempts[0]} bindGeneration=$cameraBindGeneration"
+                    )
+                    android.util.Log.w(
+                        "FUJI_PREVIEW_GAP",
+                        "AUTO_RECOVERY rebind attempt=${previewAutoRecoveryAttempts[0]} bindGeneration=$cameraBindGeneration"
+                    )
+                    captureSetupReady = false
+                    previewLiveFrameValidated = false
+                    deepCameraRebindToken++
+                }
             }
         }
     }
@@ -5667,17 +5693,33 @@ droppedFrameReports = (CameraFrameMetricsDiagnostics.totalDroppedCallbackReportC
             localizedToast(context, "Đang dừng Star Trails sau khung hình hiện tại…", Toast.LENGTH_SHORT).show()
             return
         }
-        if (zoomBarInteractionActive || zoomAnimationActive) {
-            localizedToast(
-                context,
-                "Đang thay đổi tiêu cự; hãy chụp sau khi zoom ổn định.",
-                Toast.LENGTH_SHORT
-            ).show()
-            return
-        }
-        if (!captureSetupReady || camera == null || imageCapture == null) {
-            CrashContextDiagnostics.recordUiEvent("SHUTTER_BLOCKED cameraReady=$captureSetupReady interface=$selectedCameraInterface")
-            localizedToast(context, "Camera đang đồng bộ, hãy chụp lại khi preview ổn định.", Toast.LENGTH_SHORT).show()
+        if (zoomBarInteractionActive || zoomAnimationActive ||
+            !captureSetupReady || camera == null || imageCapture == null
+        ) {
+            // 7.0.6: không bỏ rơi lần bấm nút chụp. Chờ tối đa 1,2 giây để zoom ổn định
+            // hoặc camera đồng bộ xong, rồi tự chụp. Chỉ báo lỗi khi hết thời gian chờ.
+            if (shutterDeferral[0]) return
+            shutterDeferral[0] = true
+            CrashContextDiagnostics.recordUiEvent(
+                "SHUTTER_DEFERRED cameraReady=$captureSetupReady zoomBusy=${zoomBarInteractionActive || zoomAnimationActive} interface=$selectedCameraInterface"
+            )
+            scope.launch {
+                val becameReady = kotlinx.coroutines.withTimeoutOrNull(1_200L) {
+                    while (zoomBarInteractionActive || zoomAnimationActive ||
+                        !captureSetupReady || camera == null || imageCapture == null
+                    ) {
+                        delay(16L)
+                    }
+                    true
+                } ?: false
+                shutterDeferral[0] = false
+                if (becameReady) {
+                    takePhoto()
+                } else {
+                    CrashContextDiagnostics.recordUiEvent("SHUTTER_BLOCKED cameraReady=$captureSetupReady interface=$selectedCameraInterface")
+                    localizedToast(context, "Camera đang đồng bộ, hãy chụp lại khi preview ổn định.", Toast.LENGTH_SHORT).show()
+                }
+            }
             return
         }
         if (captureSubmissionInFlight || capturePipelineInFlight || isProcessing ||
@@ -8348,8 +8390,9 @@ droppedFrameReports = (CameraFrameMetricsDiagnostics.totalDroppedCallbackReportC
         }
     }
 
-    val cameraInfo2 = camera?.cameraInfo?.let { runCatching { Camera2CameraInfo.from(it) }.getOrNull() }
-    val requestCapabilities = cameraInfo2?.getCameraCharacteristic(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)
+    // 7.0.6: các thông số camera là tĩnh theo từng camera; không tra lại ở mỗi lần vẽ lại (zoom 30 Hz).
+    val cameraInfo2 = remember(camera) { camera?.cameraInfo?.let { runCatching { Camera2CameraInfo.from(it) }.getOrNull() } }
+    val requestCapabilities = remember(cameraInfo2) { cameraInfo2?.getCameraCharacteristic(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES) }
     val manualSensorSupported = requestCapabilities?.contains(
         CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR
     ) == true
@@ -8363,12 +8406,16 @@ droppedFrameReports = (CameraFrameMetricsDiagnostics.totalDroppedCallbackReportC
             ).show()
         }
     }
-    val isoRange = if (manualSensorSupported) cameraInfo2?.getCameraCharacteristic(
-        CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE
-    ) else null
-    val advertisedShutterRange = if (manualSensorSupported) cameraInfo2?.getCameraCharacteristic(
-        CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE
-    ) else null
+    val isoRange = remember(cameraInfo2, manualSensorSupported) {
+        if (manualSensorSupported) cameraInfo2?.getCameraCharacteristic(
+            CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE
+        ) else null
+    }
+    val advertisedShutterRange = remember(cameraInfo2, manualSensorSupported) {
+        if (manualSensorSupported) cameraInfo2?.getCameraCharacteristic(
+            CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE
+        ) else null
+    }
     val shutterRange = advertisedShutterRange?.let { advertised ->
         effectiveCameraShutterRange(advertised.lower, advertised.upper)?.let { bounds ->
             Range(bounds.first, bounds.second)
@@ -8413,7 +8460,7 @@ droppedFrameReports = (CameraFrameMetricsDiagnostics.totalDroppedCallbackReportC
             }
         }
     }
-    val maxFocus = cameraInfo2?.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f
+    val maxFocus = remember(cameraInfo2) { cameraInfo2?.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f }
 
     LaunchedEffect(manualFocus, maxFocus) {
         if (!manualFocusDragActive) {
@@ -8596,7 +8643,7 @@ droppedFrameReports = (CameraFrameMetricsDiagnostics.totalDroppedCallbackReportC
         camera?.let { active -> runCatching { applyAutoFocus(active) } }
     }
 
-    val availableAfModes = cameraInfo2?.getCameraCharacteristic(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)
+    val availableAfModes = remember(cameraInfo2) { cameraInfo2?.getCameraCharacteristic(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES) }
     fun selectProAfMode(nextMode: String) {
         val safeMode = nextMode.takeIf { it in setOf("AF-S", "AF-C", "MF") } ?: "AF-S"
         val mapped = camera2AfModeForProSelection(safeMode, availableAfModes)
@@ -9635,7 +9682,18 @@ droppedFrameReports = (CameraFrameMetricsDiagnostics.totalDroppedCallbackReportC
                                     kotlin.math.abs(horizonRollDegreesState.floatValue) <= 1.5f -> 2
                                     else -> 1
                                 }
-                                FujiMultiFrameProgressPill(
+                                // 7.0.6: màn hình xử lý kiểu file HTML (vòng % + các bước) cho Luna Nova / Night Shot.
+                                FujiProcessingRingOverlay(
+                                    nightShot = nightMode,
+                                    stage = phase,
+                                    progressPercent = processingProgress,
+                                    capturedFrames = if (nightMode) nightShotCapturedFrameCount else multiFrameCapturedFrames,
+                                    targetFrames = if (nightMode) nightShotTargetFrameCount else multiFrameTargetFrames,
+                                    capturing = isCapturingMultiFrame,
+                                    reducedMotion = dispReducedMotion,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                if (hasError) FujiMultiFrameProgressPill(
                                     state = MultiFrameProgressUiState(
                                         visible = true,
                                         modeLabel = modeLabel,
