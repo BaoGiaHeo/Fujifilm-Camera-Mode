@@ -85,6 +85,9 @@ internal data class WatermarkFieldVisibility(
     val filter: Boolean = true
 )
 
+internal const val WATERMARK_SIZE_STEP_MIN = -6
+internal const val WATERMARK_SIZE_STEP_MAX = 4
+
 internal data class WatermarkLayoutSettings(
     val layout: WatermarkLayoutType = WatermarkLayoutType.BAR,
     val sizeStep: Int = 0,
@@ -96,7 +99,12 @@ internal data class WatermarkLayoutSettings(
     val customCameraName: String = "",
     val saveMode: String = "watermarked"
 ) {
-    val sizeScale: Float get() = 1f + sizeStep.coerceIn(-2, 2) * 0.05f
+    // 7.0.6: khoảng chỉnh rộng hơn (-6..+4, mỗi nấc 8%) để thu nhỏ được watermark.
+    val sizeScale: Float
+        get() = (1f + sizeStep.coerceIn(WATERMARK_SIZE_STEP_MIN, WATERMARK_SIZE_STEP_MAX) * 0.08f)
+            .coerceAtLeast(0.4f)
+    /** Bộ vẽ nội bộ (kiểu Fujifilm) giữ nguyên kích thước mặc định như trước. */
+    val nativeRenderScale: Float get() = sizeScale
 }
 
 internal data class WatermarkPhotoMetadata(
