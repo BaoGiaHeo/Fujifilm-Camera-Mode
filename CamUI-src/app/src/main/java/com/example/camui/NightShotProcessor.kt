@@ -768,21 +768,31 @@ object NightShotProcessor {
                 val fusedNightBitmap = base
                     ?: error("Night Shot fusion produced no base bitmap for ONNX.")
                 val aiStartedAt = SystemClock.elapsedRealtime()
-                base = LunaNovaAiRuntime.enhanceBlocking(
-                    context = context,
-                    input = fusedNightBitmap,
-                    recycleInput = true
-                ) { done, total ->
-                    // Enforce the existing bounded detail-stage budget during inference,
-                    // not only after the complete ONNX image has finished.
-                    checkStage()
-                    val aiProgress = 82 + (done * 13 / total.coerceAtLeast(1))
-                    runCatching { onProgress?.invoke(aiProgress.coerceIn(82, 95)) }
+                var aiRestored = true
+                base = try {
+                    LunaNovaAiRuntime.enhanceBlocking(
+                        context = context,
+                        input = fusedNightBitmap,
+                        recycleInput = true
+                    ) { done, total ->
+                        // Enforce the existing bounded detail-stage budget during inference,
+                        // not only after the complete ONNX image has finished.
+                        checkStage()
+                        val aiProgress = 82 + (done * 13 / total.coerceAtLeast(1))
+                        runCatching { onProgress?.invoke(aiProgress.coerceIn(82, 95)) }
+                    }
+                } catch (aiFailure: Throwable) {
+                    // 7.0.6: nếu bước AI lỗi hoặc quá hạn, vẫn lưu ảnh đã ghép thay vì mất cả bức ảnh.
+                    // Bitmap đầu vào chỉ bị thu hồi khi suy luận thành công, nên vẫn dùng được ở đây.
+                    if (fusedNightBitmap.isRecycled) throw aiFailure
+                    aiRestored = false
+                    Log.w(TAG, "ONNX restoration failed; saving the fused Night Shot without AI detail restoration", aiFailure)
+                    fusedNightBitmap
                 }
                 check(base!!.width == width && base!!.height == height) {
                     "ONNX Night Shot post-process changed the fused image dimensions."
                 }
-                checkStage()
+                if (aiRestored) checkStage()
                 Log.i(
                     TAG,
                     "ONNX_NIGHT_SHOT_RESTORATION_COMPLETE mode=$mode model=lunanova.onnx " +
