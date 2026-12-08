@@ -643,6 +643,13 @@ internal fun XPro3ModeUi(
                 }
             }
         )
+        // 7.0.6: nút nhỏ cạnh nút chụp. Bật nút này thì thanh EV chuyển sang chỉnh lấy nét (LẤY NÉT);
+        // bấm lần nữa để quay lại EV.
+        XProFocusModeToggle(
+            active = focusSliderActive,
+            modifier = Modifier.offset(px(1478f), py(566f)).size(px(42f), py(42f)).zIndex(13f),
+            onClick = { focusSliderActive = !focusSliderActive }
+        )
         // Match the default camera shutter's 88% chrome ring and concentric dark center.
         Box(
             Modifier.offset(px(1315f), py(436f)).size(px(170f), py(170f))
