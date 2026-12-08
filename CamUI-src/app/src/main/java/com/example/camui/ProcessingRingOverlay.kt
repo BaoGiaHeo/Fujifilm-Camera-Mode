@@ -90,7 +90,8 @@ internal fun FujiProcessingRingOverlay(
     }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val ringSize = 170.dp.coerceAtMost(maxHeight * 0.46f).coerceAtMost(maxWidth * 0.6f)
+        val overlayMaxWidth = maxWidth
+        val ringSize = 170.dp.coerceAtMost(maxHeight * 0.46f).coerceAtMost(overlayMaxWidth * 0.6f)
         Canvas(Modifier.fillMaxSize()) {
             if (nightShot) {
                 drawRect(
@@ -245,8 +246,8 @@ internal fun FujiProcessingRingOverlay(
                     val on = index < lit
                     Box(
                         Modifier
-                            .width(34.dp.coerceAtMost(maxWidth / 12f))
-                            .height(22.dp.coerceAtMost(maxWidth / 18f))
+                            .width(34.dp.coerceAtMost(overlayMaxWidth / 12f))
+                            .height(22.dp.coerceAtMost(overlayMaxWidth / 18f))
                             .offset(y = if (on) (-4).dp else 0.dp)
                             .clip(RoundedCornerShape(5.dp))
                             .background(
