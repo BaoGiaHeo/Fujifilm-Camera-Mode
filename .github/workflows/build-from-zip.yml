@@ -119,7 +119,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: FujiFilm-Mode-APK
+          name: FujiFilm-Simulator-APK
           path: dist/
           if-no-files-found: error
           retention-days: 30
