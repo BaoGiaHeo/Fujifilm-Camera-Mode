@@ -20,7 +20,7 @@ Khi chưa có chấp thuận trước bằng văn bản của tác giả, nghiê
 
 Muốn sử dụng một phần hoặc toàn bộ dự án, vui lòng liên hệ:
 
-- **Tác giả:** Huỳnh Gia Bảo
+- **Tác giả:** Huỳnh Gia Bảo (chỉ liên hệ tác giả)
 - **TikTok:** [@Baoaka06](https://www.tiktok.com/@baoaka06)
 - **Và đồng hành cùng** Dương Quốc Duy , NAM_Nikon (kienhaongo009-wq)
 
