@@ -32,4 +32,4 @@ Dự án sử dụng **Proprietary License — All Rights Reserved (Bản quyề
 
 ---
 
-*Fujifilm là nhãn hiệu của chủ sở hữu tương ứng. Dự án độc lập này không được Fujifilm tài trợ, chứng thực hoặc liên kết chính thức.*
+*Fujifilm là nhãn hiệu của chủ sở hữu tương ứng. Dự án độc lập này không được Fujifilm tài trợ, chứng thực hoặc liên kết chính thức.*. 
