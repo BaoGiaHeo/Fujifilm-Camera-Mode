@@ -22,6 +22,7 @@ Muốn sử dụng một phần hoặc toàn bộ dự án, vui lòng liên hệ
 
 - **Tác giả:** Huỳnh Gia Bảo
 - **TikTok:** [@Baoaka06](https://www.tiktok.com/@baoaka06)
+- **Và đồng hành cùng** Dương Quốc Duy
 
 Khi gửi yêu cầu, hãy nêu rõ phần nội dung muốn sử dụng, mục đích sử dụng, nơi phát hành, phạm vi chỉnh sửa/phân phối và việc có thương mại hóa hay không. Chỉ phản hồi chấp thuận rõ ràng bằng văn bản từ tác giả mới được xem là cấp phép. Nếu phát hiện hành vi vi phạm, tác giả có thể lưu giữ chứng cứ, yêu cầu chấm dứt/gỡ bỏ nội dung, gửi khiếu nại bản quyền đến nền tảng liên quan và yêu cầu cơ quan có thẩm quyền hoặc tòa án xử lý, bồi thường theo quy định pháp luật. Trách nhiệm và chế tài cụ thể do cơ quan có thẩm quyền xác định; không có mức phạt hay kết quả xử lý nào được mặc định bởi README này.
 
